@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Security Testing Labs | CyberShop</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main class="page-main">
+    <div class="container">
+      <div class="section-header">
+        <h1>Isolated Vulnerability Testing Modules (Stage 2)</h1>
+        <span id="lab-flag-badge" class="badge">Loading...</span>
+      </div>
+
+      <div class="alert alert-info">
+        <strong>Isolation Notice:</strong> All 6 testing modules below are isolated under <code>/vuln/*</code>,
+        use dummy lab data only, and never share code paths with core <code>/api/*</code> e-commerce endpoints.
+        OS command execution, arbitrary file access, and reverse shells are strictly prohibited.
+      </div>
+
+      <div id="labs-grid" class="grid-2" style="margin-bottom:26px;"></div>
+
+      <div class="card">
+        <h2 style="margin-top:0;">Interactive Module Console (Quick HTTP Verification)</h2>
+        <p style="color:var(--text-muted); font-size:0.9rem;">
+          Run a quick controlled HTTP test against any active module or open the XSS lab pages directly in your browser.
+        </p>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+          <button class="btn btn-secondary btn-sm" id="test-sqli-btn">Test SQLi (/vuln/sqli/products)</button>
+          <a class="btn btn-secondary btn-sm" href="/vuln/xss/search?q=CyberShop_Lab">Open Reflected XSS Page</a>
+          <a class="btn btn-secondary btn-sm" href="/vuln/xss/guestbook">Open Stored XSS Guestbook</a>
+          <button class="btn btn-secondary btn-sm" id="test-auth-btn">Test Auth Enumeration (/vuln/auth/login)</button>
+          <button class="btn btn-secondary btn-sm" id="test-bac-btn">Test BAC IDOR (/vuln/bac/orders/1)</button>
+          <button class="btn btn-secondary btn-sm" id="test-session-btn">Test Weak Session (/vuln/session/issue)</button>
+          <button class="btn btn-secondary btn-sm" id="test-val-btn">Test Unvalidated Quote (/vuln/validation/quote)</button>
+        </div>
+        <pre id="console-output" style="background:#0b1324; color:#e2e8f0; padding:14px; border-radius:10px; overflow-x:auto; font-size:0.84rem; margin:0;">Click any test button above to inspect the live JSON response...</pre>
+      </div>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="/static/js/common.js"></script>
+  <script>
+    (async () => {
+      await CyberShop.initPage();
+      const statusData = await CyberShop.apiFetch("/api/vuln/status");
+      const flagBadge = document.getElementById("lab-flag-badge");
+      flagBadge.textContent = statusData.enabled
+        ? "CYBERSHOP_ENABLE_VULN_MODULES=true (Active)"
+        : "CYBERSHOP_ENABLE_VULN_MODULES=false (Disabled)";
+      flagBadge.className = `badge ${statusData.enabled ? "badge-warning" : "badge-danger"}`;
+
+      const grid = document.getElementById("labs-grid");
+      grid.innerHTML = (statusData.modules || [])
+        .map(
+          (m, idx) => `
+          <article class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span class="badge">${CyberShop.escapeHtml(m.cwe)}</span>
+              <span class="badge ${statusData.enabled ? "badge-success" : "badge-danger"}">${CyberShop.escapeHtml(m.status)}</span>
+            </div>
+            <h2 style="margin:4px 0 8px; font-size:1.15rem;">${idx + 1}. ${CyberShop.escapeHtml(m.name)}</h2>
+            <p style="margin:0 0 8px; font-size:0.88rem;"><strong>Endpoints:</strong></p>
+            <ul style="margin:0 0 12px; padding-left:18px; font-size:0.85rem;">
+              ${(m.endpoints || []).map((ep) => `<li><code>${CyberShop.escapeHtml(ep)}</code></li>`).join("")}
+            </ul>
+            <p style="margin:0; font-size:0.86rem; color:var(--text-muted);">
+              <strong>Remediation:</strong> ${CyberShop.escapeHtml(m.remediation)}
+            </p>
+          </article>
+        `
+        )
+        .join("");
+
+      const out = document.getElementById("console-output");
+      async function runDemo(url, options = {}) {
+        try {
+          const resp = await fetch(url, {
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            ...options,
+          });
+          const data = await resp.json();
+          out.textContent = `HTTP ${resp.status}\n` + JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = String(err);
+        }
+      }
+
+      document.getElementById("test-sqli-btn").addEventListener("click", () =>
+        runDemo("/vuln/sqli/products?q=" + encodeURIComponent("' OR '1'='1"))
+      );
+      document.getElementById("test-auth-btn").addEventListener("click", () =>
+        runDemo("/vuln/auth/login", {
+          method: "POST",
+          body: JSON.stringify({ username: "lab_user1", password: "wrong_password" }),
+        })
+      );
+      document.getElementById("test-bac-btn").addEventListener("click", () =>
+        runDemo("/vuln/bac/orders/1")
+      );
+      document.getElementById("test-session-btn").addEventListener("click", () =>
+        runDemo("/vuln/session/issue?sid=fixated-lab-token", {
+          method: "POST",
+          body: JSON.stringify({ username: "alice_demo" }),
+        })
+      );
+      document.getElementById("test-val-btn").addEventListener("click", () =>
+        runDemo("/vuln/validation/quote", {
+          method: "POST",
+          body: JSON.stringify({ product_id: 1, quantity: -2, unit_price: 0.01, discount_pct: 50 }),
+        })
+      );
+    })();
+  </script>
+</body>
+</html>

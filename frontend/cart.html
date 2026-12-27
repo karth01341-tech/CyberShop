@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shopping Cart | CyberShop</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main class="page-main">
+    <div class="container">
+      <div class="section-header">
+        <h1>Shopping Cart</h1>
+        <a href="/products" class="btn btn-secondary btn-sm">Continue Shopping</a>
+      </div>
+      <div id="cart-root"></div>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="/static/js/common.js"></script>
+  <script>
+    (async () => {
+      const user = await CyberShop.initPage();
+      const root = document.getElementById("cart-root");
+
+      if (!user) {
+        root.innerHTML = `
+          <div class="card">
+            <p>Please <a href="/login">sign in with a dummy account</a> to view your shopping cart.</p>
+          </div>
+        `;
+        return;
+      }
+
+      async function renderCart() {
+        const data = await CyberShop.apiFetch("/api/cart");
+        await CyberShop.refreshCartBadge();
+
+        if (!data.items.length) {
+          root.innerHTML = `
+            <div class="card">
+              <p style="margin-top:0;">Your shopping cart is empty.</p>
+              <a href="/products" class="btn btn-primary">Browse Products</a>
+            </div>
+          `;
+          return;
+        }
+
+        const rows = data.items
+          .map(
+            (item) => `
+            <tr>
+              <td>
+                <a href="/product/${item.product_id}"><strong>${CyberShop.escapeHtml(item.name)}</strong></a>
+                <div style="font-size:0.8rem; color:var(--text-muted);">SKU: ${CyberShop.escapeHtml(item.sku)}</div>
+              </td>
+              <td>${CyberShop.formatMoney(item.price)}</td>
+              <td>
+                <div style="display:flex; align-items:center; gap:6px;">
+                  <button class="btn btn-secondary btn-sm" onclick="updateQty(${item.product_id}, ${item.quantity - 1})">-</button>
+                  <span>${item.quantity}</span>
+                  <button class="btn btn-secondary btn-sm" onclick="updateQty(${item.product_id}, ${item.quantity + 1})">+</button>
+                </div>
+              </td>
+              <td><strong>${CyberShop.formatMoney(item.line_total)}</strong></td>
+              <td>
+                <button class="btn btn-danger btn-sm" onclick="removeItem(${item.product_id})">Remove</button>
+              </td>
+            </tr>
+          `
+          )
+          .join("");
+
+        root.innerHTML = `
+          <div class="grid-2" style="align-items:start;">
+            <div class="card table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Product</th>
+                    <th>Unit Price</th>
+                    <th>Quantity</th>
+                    <th>Subtotal</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>
+
+            <div class="card">
+              <h2 style="margin-top:0;">Simulated Checkout</h2>
+              <div class="alert alert-info">
+                No payment gateway is connected. Checkout creates a simulated lab order only.
+              </div>
+              <p style="display:flex; justify-content:space-between; font-size:1.1rem;">
+                <span>Total (${data.item_count} items)</span>
+                <strong>${CyberShop.formatMoney(data.subtotal)}</strong>
+              </p>
+              <form id="checkout-form">
+                <div class="form-group">
+                  <label for="shipping-label">Dummy Lab Delivery Label</label>
+                  <input type="text" id="shipping-label" value="Lab Bench A-12 (Dummy Address)" required />
+                </div>
+                <button type="submit" class="btn btn-primary" style="width:100%;">Place Simulated Order</button>
+              </form>
+            </div>
+          </div>
+        `;
+
+        document.getElementById("checkout-form").addEventListener("submit", async (e) => {
+          e.preventDefault();
+          try {
+            const res = await CyberShop.apiFetch("/api/checkout", {
+              method: "POST",
+              body: JSON.stringify({
+                shipping_label: document.getElementById("shipping-label").value,
+              }),
+            });
+            CyberShop.showToast(res.message, "success");
+            await CyberShop.refreshCartBadge();
+            root.innerHTML = `
+              <div class="card">
+                <div class="alert alert-success">
+                  <strong>Order #${res.order.id} Confirmed (Simulated)</strong> &mdash; Total: ${CyberShop.formatMoney(res.order.total_amount)}
+                </div>
+                <p>Delivery label: ${CyberShop.escapeHtml(res.order.shipping_label)}</p>
+                <a href="/profile" class="btn btn-primary">View Order History</a>
+              </div>
+            `;
+          } catch (err) {
+            CyberShop.showToast(err.message, "error");
+          }
+        });
+      }
+
+      window.updateQty = async (productId, qty) => {
+        try {
+          await CyberShop.apiFetch(`/api/cart/${productId}`, {
+            method: "PUT",
+            body: JSON.stringify({ quantity: qty }),
+          });
+          await renderCart();
+        } catch (err) {
+          CyberShop.showToast(err.message, "error");
+        }
+      };
+
+      window.removeItem = async (productId) => {
+        try {
+          await CyberShop.apiFetch(`/api/cart/${productId}`, { method: "DELETE" });
+          await renderCart();
+        } catch (err) {
+          CyberShop.showToast(err.message, "error");
+        }
+      };
+
+      await renderCart();
+    })();
+  </script>
+</body>
+</html>

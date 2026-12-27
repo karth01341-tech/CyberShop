@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Profile | CyberShop</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main class="page-main">
+    <div class="container">
+      <div class="section-header">
+        <h1>Dummy User Profile</h1>
+      </div>
+      <div id="profile-root"></div>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="/static/js/common.js"></script>
+  <script>
+    (async () => {
+      const user = await CyberShop.initPage();
+      const root = document.getElementById("profile-root");
+      if (!user) {
+        root.innerHTML = `<div class="card">Please <a href="/login">sign in</a> to view your profile.</div>`;
+        return;
+      }
+
+      const data = await CyberShop.apiFetch("/api/profile");
+      const u = data.user;
+      const orders = data.orders || [];
+
+      const ordersHtml = orders.length
+        ? orders
+            .map(
+              (o) => `
+              <div style="border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:12px;">
+                <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                  <strong>Order #${o.id}</strong>
+                  <span class="badge badge-success">${CyberShop.escapeHtml(o.status)}</span>
+                </div>
+                <div style="font-size:0.86rem; color:var(--text-muted); margin:4px 0 8px;">
+                  ${CyberShop.escapeHtml(o.created_at)} &bull; ${CyberShop.escapeHtml(o.shipping_label)}
+                </div>
+                <ul style="margin:0; padding-left:18px; font-size:0.9rem;">
+                  ${(o.items || [])
+                    .map(
+                      (i) =>
+                        `<li>${CyberShop.escapeHtml(i.name)} &times; ${i.quantity} (${CyberShop.formatMoney(i.unit_price)})</li>`
+                    )
+                    .join("")}
+                </ul>
+                <div style="margin-top:8px; font-weight:700;">Total: ${CyberShop.formatMoney(o.total_amount)}</div>
+              </div>
+            `
+            )
+            .join("")
+        : `<p style="color:var(--text-muted);">No simulated orders placed yet.</p>`;
+
+      root.innerHTML = `
+        <div class="grid-2" style="align-items:start;">
+          <div class="card">
+            <h2 style="margin-top:0;">Account Details</h2>
+            <p style="font-size:0.9rem; color:var(--text-muted);">
+              Username: <strong>${CyberShop.escapeHtml(u.username)}</strong> &bull;
+              Role: <span class="badge">${CyberShop.escapeHtml(u.role)}</span><br />
+              Dummy Email: ${CyberShop.escapeHtml(u.email)}
+            </p>
+            <form id="profile-form">
+              <div class="form-group">
+                <label for="full_name">Display Name</label>
+                <input type="text" id="full_name" value="${CyberShop.escapeHtml(u.full_name)}" required />
+              </div>
+              <div class="form-group">
+                <label for="bio">Lab Notes / Bio</label>
+                <textarea id="bio">${CyberShop.escapeHtml(u.bio || "")}</textarea>
+              </div>
+              <button type="submit" class="btn btn-primary">Save Changes</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2 style="margin-top:0;">Simulated Order History</h2>
+            ${ordersHtml}
+          </div>
+        </div>
+      `;
+
+      document.getElementById("profile-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+          await CyberShop.apiFetch("/api/profile", {
+            method: "PUT",
+            body: JSON.stringify({
+              full_name: document.getElementById("full_name").value,
+              bio: document.getElementById("bio").value,
+            }),
+          });
+          CyberShop.showToast("Profile updated.", "success");
+        } catch (err) {
+          CyberShop.showToast(err.message, "error");
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

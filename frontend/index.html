@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CyberShop | Security &amp; Developer Hardware Store</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main class="page-main">
+    <div class="container">
+      <section class="hero">
+        <div>
+          <span class="hero-tag">Controlled Cybersecurity Testbed &bull; Stage 2 Ready</span>
+          <h1>Hardware &amp; Lab Gear Built for Network Defenders</h1>
+          <p>
+            Browse networking adapters, hardware security keys, and workstation tools in a realistic
+            e-commerce web application designed for Ubuntu &amp; Kali Linux network traffic evaluation.
+          </p>
+          <div class="hero-actions">
+            <a href="/products" class="btn btn-primary">Browse Catalog</a>
+            <a href="/labs" class="btn btn-outline-light">Security Labs (6 Modules)</a>
+          </div>
+        </div>
+        <div class="hero-panel">
+          <h3>Lab Environment Notes</h3>
+          <ul>
+            <li>Standard REST HTTP requests &amp; SQLite persistence</li>
+            <li>Server-side access logs in <code>logs/access.log</code></li>
+            <li>Simulated checkout only &mdash; no payment gateway</li>
+            <li>6 isolated Stage 2 test modules under <code>/vuln/*</code></li>
+          </ul>
+        </div>
+      </section>
+
+      <section style="margin-bottom: 34px;">
+        <div class="section-header">
+          <h2>Shop by Category</h2>
+          <a href="/products" class="btn btn-secondary btn-sm">View All Products</a>
+        </div>
+        <div class="grid-4" id="category-grid"></div>
+      </section>
+
+      <section>
+        <div class="section-header">
+          <h2>Featured Hardware</h2>
+          <a href="/products" class="btn btn-secondary btn-sm">Full Catalog &rarr;</a>
+        </div>
+        <div class="grid-4" id="featured-grid"></div>
+      </section>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="/static/js/common.js"></script>
+  <script>
+    (async () => {
+      await CyberShop.initPage();
+      const data = await CyberShop.apiFetch("/api/products");
+      const products = data.products || [];
+      const categories = data.categories || [];
+
+      const categoryGrid = document.getElementById("category-grid");
+      categoryGrid.innerHTML = categories
+        .map((cat) => {
+          const count = products.filter((p) => p.category === cat).length;
+          return `
+            <a href="/products?category=${encodeURIComponent(cat)}" class="card" style="display:block; color:inherit;">
+              <div class="badge" style="margin-bottom:10px;">${count} Items</div>
+              <h3 style="margin:0 0 6px;">${CyberShop.escapeHtml(cat)}</h3>
+              <p style="margin:0; color:var(--text-muted); font-size:0.88rem;">Explore ${CyberShop.escapeHtml(cat.toLowerCase())} hardware</p>
+            </a>
+          `;
+        })
+        .join("");
+
+      const featuredGrid = document.getElementById("featured-grid");
+      featuredGrid.innerHTML = products
+        .slice(0, 4)
+        .map(
+          (p) => `
+          <article class="card product-card">
+            <div>
+              <a href="/product/${p.id}" class="product-thumb">${CyberShop.renderProductIcon(p.icon_key)}</a>
+              <div class="product-meta" style="margin-top:10px;">
+                <span class="badge">${CyberShop.escapeHtml(p.category)}</span>
+                <span>&#9733; ${Number(p.rating_avg || 0).toFixed(1)}</span>
+              </div>
+              <h3 class="product-title"><a href="/product/${p.id}">${CyberShop.escapeHtml(p.name)}</a></h3>
+              <p class="product-desc">${CyberShop.escapeHtml(p.short_desc)}</p>
+            </div>
+            <div class="product-footer">
+              <span class="price">${CyberShop.formatMoney(p.price)}</span>
+              <button class="btn btn-primary btn-sm" onclick="CyberShop.addToCart(${p.id}, 1)">Add to Cart</button>
+            </div>
+          </article>
+        `
+        )
+        .join("");
+    })();
+  </script>
+</body>
+</html>

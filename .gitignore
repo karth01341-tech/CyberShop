@@ -1,0 +1,21 @@
+# Python virtual environments & bytecode
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# Runtime SQLite database & WAL sidecars (recreated via database/reset_db.py)
+database/*.db
+database/*.db-wal
+database/*.db-shm
+
+# Runtime HTTP access logs (directory preserved via logs/.gitkeep)
+logs/*.log
+
+# OS / IDE metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

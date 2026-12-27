@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer Feedback | CyberShop</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main class="page-main">
+    <div class="container">
+      <div class="section-header">
+        <h1>Customer Feedback &amp; Inquiries</h1>
+      </div>
+
+      <div class="grid-2" style="align-items:start;">
+        <div class="card">
+          <h2 style="margin-top:0;">Submit Feedback</h2>
+          <p style="color:var(--text-muted); font-size:0.9rem;">
+            Use dummy contact information only. Submissions appear in the Admin Dashboard.
+          </p>
+          <form id="feedback-form">
+            <div class="form-group">
+              <label for="fb-name">Dummy Name</label>
+              <input type="text" id="fb-name" placeholder="e.g. Alice Mercer (Dummy)" required />
+            </div>
+            <div class="form-group">
+              <label for="fb-email">Dummy Email</label>
+              <input type="email" id="fb-email" placeholder="e.g. alice_demo@cybershop.local" required />
+            </div>
+            <div class="form-group">
+              <label for="fb-subject">Subject</label>
+              <input type="text" id="fb-subject" placeholder="Topic of your feedback" required />
+            </div>
+            <div class="form-group">
+              <label for="fb-message">Message</label>
+              <textarea id="fb-message" placeholder="Write your feedback..." required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Send Feedback</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2 style="margin-top:0;">Recent Feedback</h2>
+          <div id="feedback-list"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="/static/js/common.js"></script>
+  <script>
+    (async () => {
+      const user = await CyberShop.initPage();
+      if (user) {
+        document.getElementById("fb-name").value = user.full_name;
+        document.getElementById("fb-email").value = user.email;
+      }
+
+      async function loadFeedback() {
+        const data = await CyberShop.apiFetch("/api/feedback");
+        const list = document.getElementById("feedback-list");
+        const rows = data.feedback || [];
+        list.innerHTML = rows.length
+          ? rows
+              .map(
+                (f) => `
+                <div style="padding:12px 0; border-bottom:1px solid var(--border);">
+                  <strong>${CyberShop.escapeHtml(f.subject)}</strong>
+                  <div style="font-size:0.82rem; color:var(--text-muted);">
+                    By ${CyberShop.escapeHtml(f.name)} &bull; ${CyberShop.escapeHtml(f.created_at)}
+                  </div>
+                  <p style="margin:6px 0 0;">${CyberShop.escapeHtml(f.message)}</p>
+                </div>
+              `
+              )
+              .join("")
+          : `<p style="color:var(--text-muted);">No feedback submissions yet.</p>`;
+      }
+
+      document.getElementById("feedback-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+          await CyberShop.apiFetch("/api/feedback", {
+            method: "POST",
+            body: JSON.stringify({
+              name: document.getElementById("fb-name").value,
+              email: document.getElementById("fb-email").value,
+              subject: document.getElementById("fb-subject").value,
+              message: document.getElementById("fb-message").value,
+            }),
+          });
+          document.getElementById("fb-subject").value = "";
+          document.getElementById("fb-message").value = "";
+          CyberShop.showToast("Feedback submitted.", "success");
+          await loadFeedback();
+        } catch (err) {
+          CyberShop.showToast(err.message, "error");
+        }
+      });
+
+      await loadFeedback();
+    })();
+  </script>
+</body>
+</html>

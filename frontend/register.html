@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Register | CyberShop</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main class="page-main">
+    <div class="container">
+      <div class="card form-card">
+        <h1 style="margin-top:0;">Create Dummy Account</h1>
+        <div class="alert alert-info">
+          Lab safety rule: Use fictional names, <code>@cybershop.local</code> dummy emails, and lab-only passwords.
+        </div>
+
+        <div id="reg-error" class="alert alert-danger" style="display:none;"></div>
+
+        <form id="register-form">
+          <div class="form-group">
+            <label for="full_name">Display Name</label>
+            <input type="text" id="full_name" placeholder="e.g. Dana Scully (Dummy)" required />
+          </div>
+          <div class="form-group">
+            <label for="username">Username</label>
+            <input type="text" id="username" placeholder="e.g. dana_demo" required />
+          </div>
+          <div class="form-group">
+            <label for="email">Dummy Email</label>
+            <input type="email" id="email" placeholder="e.g. dana_demo@cybershop.local" required />
+          </div>
+          <div class="form-group">
+            <label for="password">Password (min 8 chars)</label>
+            <input type="password" id="password" minlength="8" required />
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;">Register Dummy Account</button>
+        </form>
+
+        <p style="margin-top:14px; font-size:0.9rem; text-align:center;">
+          Already have an account? <a href="/login">Sign in</a>
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="/static/js/common.js"></script>
+  <script>
+    (async () => {
+      await CyberShop.initPage();
+
+      document.getElementById("register-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const errBox = document.getElementById("reg-error");
+        errBox.style.display = "none";
+        try {
+          await CyberShop.apiFetch("/api/auth/register", {
+            method: "POST",
+            body: JSON.stringify({
+              full_name: document.getElementById("full_name").value,
+              username: document.getElementById("username").value,
+              email: document.getElementById("email").value,
+              password: document.getElementById("password").value,
+            }),
+          });
+          window.location.href = "/profile";
+        } catch (err) {
+          errBox.textContent = err.message;
+          errBox.style.display = "block";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

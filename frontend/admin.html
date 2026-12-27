@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard | CyberShop</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main class="page-main">
+    <div class="container">
+      <div class="section-header">
+        <h1>Admin Dashboard</h1>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn btn-secondary btn-sm" id="refresh-btn">Refresh Data</button>
+          <button class="btn btn-danger btn-sm" id="reset-db-btn">Reset Dummy Database</button>
+        </div>
+      </div>
+
+      <div id="admin-root"></div>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="/static/js/common.js"></script>
+  <script>
+    (async () => {
+      const user = await CyberShop.initPage();
+      const root = document.getElementById("admin-root");
+
+      if (!user || user.role !== "admin") {
+        document.getElementById("refresh-btn").style.display = "none";
+        document.getElementById("reset-db-btn").style.display = "none";
+        root.innerHTML = `
+          <div class="card">
+            <div class="alert alert-danger" style="margin-bottom:10px;">
+              Administrator access required. Sign in with the dummy admin account (<code>admin_demo</code>).
+            </div>
+            <a href="/login" class="btn btn-primary">Go to Login</a>
+          </div>
+        `;
+        return;
+      }
+
+      async function loadDashboard() {
+        const [dash, vulnStatus] = await Promise.all([
+          CyberShop.apiFetch("/api/admin/dashboard"),
+          CyberShop.apiFetch("/api/vuln/status"),
+        ]);
+        const s = dash.summary;
+
+        const reqRows = (dash.recent_requests || [])
+          .map(
+            (r) => `
+            <tr>
+              <td>${CyberShop.escapeHtml(r.timestamp)}</td>
+              <td><code>${CyberShop.escapeHtml(r.client_ip)}</code></td>
+              <td><span class="badge">${CyberShop.escapeHtml(r.method)}</span></td>
+              <td><code>${CyberShop.escapeHtml(r.path)}${r.query_string ? "?" + CyberShop.escapeHtml(r.query_string) : ""}</code></td>
+              <td>${r.status_code}</td>
+              <td>${Number(r.latency_ms).toFixed(1)} ms</td>
+            </tr>
+          `
+          )
+          .join("");
+
+        const loginRows = (dash.login_activity || [])
+          .map(
+            (l) => `
+            <tr>
+              <td>${CyberShop.escapeHtml(l.created_at)}</td>
+              <td><strong>${CyberShop.escapeHtml(l.username)}</strong></td>
+              <td><code>${CyberShop.escapeHtml(l.ip_address)}</code></td>
+              <td>
+                <span class="badge ${l.success ? "badge-success" : "badge-danger"}">
+                  ${l.success ? "Success" : "Failed"}
+                </span>
+              </td>
+              <td>${CyberShop.escapeHtml(l.reason)}</td>
+            </tr>
+          `
+          )
+          .join("");
+
+        const feedbackRows = (dash.feedback_submissions || [])
+          .map(
+            (f) => `
+            <tr>
+              <td>${CyberShop.escapeHtml(f.created_at)}</td>
+              <td>${CyberShop.escapeHtml(f.name)}<br /><small>${CyberShop.escapeHtml(f.email)}</small></td>
+              <td><strong>${CyberShop.escapeHtml(f.subject)}</strong></td>
+              <td>${CyberShop.escapeHtml(f.message)}</td>
+            </tr>
+          `
+          )
+          .join("");
+
+        const vulnRows = (vulnStatus.modules || [])
+          .map(
+            (m) => `
+            <tr>
+              <td><code>${CyberShop.escapeHtml(m.id)}</code></td>
+              <td>${CyberShop.escapeHtml(m.name)}</td>
+              <td><span class="badge badge-warning">${CyberShop.escapeHtml(m.status)}</span></td>
+            </tr>
+          `
+          )
+          .join("");
+
+        root.innerHTML = `
+          <div class="stat-grid">
+            <div class="stat-card">
+              <div class="stat-label">Registered Dummy Users</div>
+              <div class="stat-value">${s.total_users}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Total Products</div>
+              <div class="stat-value">${s.total_products}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Simulated Orders</div>
+              <div class="stat-value">${s.total_orders}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Feedback Submissions</div>
+              <div class="stat-value">${s.total_feedback}</div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:22px;">
+            <h2 style="margin-top:0;">Recent Application Requests (Live Server Telemetry)</h2>
+            <p style="font-size:0.86rem; color:var(--text-muted); margin-top:0;">
+              ML intrusion detection runs externally on the separate defender system; CyberShop records real HTTP request telemetry only.
+            </p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Timestamp (UTC)</th>
+                    <th>Client IP</th>
+                    <th>Method</th>
+                    <th>Path</th>
+                    <th>Status</th>
+                    <th>Latency</th>
+                  </tr>
+                </thead>
+                <tbody>${reqRows || '<tr><td colspan="6">No requests logged yet.</td></tr>'}</tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="grid-2" style="align-items:start; margin-bottom:22px;">
+            <div class="card">
+              <h2 style="margin-top:0;">Login Activity</h2>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Time</th>
+                      <th>Username</th>
+                      <th>IP</th>
+                      <th>Result</th>
+                      <th>Reason</th>
+                    </tr>
+                  </thead>
+                  <tbody>${loginRows || '<tr><td colspan="5">No login attempts recorded yet.</td></tr>'}</tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2 style="margin-top:0;">Feedback Submissions</h2>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Time</th>
+                      <th>Sender</th>
+                      <th>Subject</th>
+                      <th>Message</th>
+                    </tr>
+                  </thead>
+                  <tbody>${feedbackRows || '<tr><td colspan="4">No feedback submitted.</td></tr>'}</tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-header" style="margin-bottom:8px;">
+              <h2 style="margin:0;">Stage 2 Vulnerability Modules (Isolated)</h2>
+              <a href="/labs" class="btn btn-secondary btn-sm">Open Security Labs</a>
+            </div>
+            <p style="font-size:0.86rem; color:var(--text-muted); margin-top:0;">
+              Active flag: <code>CYBERSHOP_ENABLE_VULN_MODULES=${vulnStatus.enabled}</code>
+            </p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>ID</th><th>Module</th><th>Status</th></tr>
+                </thead>
+                <tbody>${vulnRows}</tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      document.getElementById("refresh-btn").addEventListener("click", loadDashboard);
+
+      document.getElementById("reset-db-btn").addEventListener("click", async () => {
+        if (!confirm("Reset SQLite database back to clean dummy seed data?")) return;
+        try {
+          const res = await CyberShop.apiFetch("/api/admin/reset-db", {
+            method: "POST",
+            body: JSON.stringify({ clear_logs: false }),
+          });
+          CyberShop.showToast(res.message, "success");
+          await loadDashboard();
+        } catch (err) {
+          CyberShop.showToast(err.message, "error");
+        }
+      });
+
+      await loadDashboard();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,2 @@
+# Placeholder so git/packaging preserves the logs directory.
+# Runtime HTTP access logs are written to logs/access.log.
