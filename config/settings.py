@@ -12,7 +12,7 @@ DATABASE_PATH = Path(os.environ.get("CYBERSHOP_DB_PATH", DATABASE_DIR / "cybersh
 ACCESS_LOG_PATH = Path(os.environ.get("CYBERSHOP_ACCESS_LOG", LOGS_DIR / "access.log"))
 
 HOST = os.environ.get("CYBERSHOP_HOST", "0.0.0.0")
-PORT = int(os.environ.get("CYBERSHOP_PORT", "5000"))
+PORT = int(os.environ.get("PORT", os.environ.get("CYBERSHOP_PORT", "5000")))
 DEBUG = os.environ.get("CYBERSHOP_DEBUG", "false").lower() == "true"
 
 # Controlled lab secret key (override via environment variable if desired)

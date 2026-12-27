@@ -9,7 +9,7 @@ import sys
 import tempfile
 import threading
 import unittest
-from urllib.request import urlopen
+from urllib.request import ProxyHandler, build_opener
 
 from werkzeug.serving import make_server
 
@@ -205,8 +205,10 @@ class CyberShopTestCase(unittest.TestCase):
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
+            opener = build_opener(ProxyHandler({}))
+
             def fetch_products(idx: int) -> int:
-                with urlopen(f"http://127.0.0.1:{port}/api/products?q=Net", timeout=5) as resp:
+                with opener.open(f"http://127.0.0.1:{port}/api/products?q=Net", timeout=5) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
                     return resp.status if data["count"] >= 1 else 500
 

@@ -229,3 +229,18 @@ python3 database/reset_db.py --clear-logs
 1. Sign in as `admin_demo` at `/login`.
 2. Open `/admin`.
 3. Click **Reset Dummy Database** and confirm.
+
+---
+
+## 11. Render Deployment (Browser-Based Testing Across Different Networks)
+
+`render.yaml` and `Procfile` are included so you can deploy CyberShop as a free Web Service on [Render](https://render.com/) when testing from another device on a separate network:
+
+1. Sign in to Render using your GitHub account.
+2. Choose **New &rarr; Blueprint** (or **New &rarr; Web Service**) and select `karth01341-tech/CyberShop`.
+3. Render automatically reads `render.yaml`:
+   - **Build Command:** `pip install -r requirements.txt && python database/reset_db.py`
+   - **Start Command:** `gunicorn --preload --workers 2 --threads 4 --bind 0.0.0.0:$PORT backend.app:app`
+   - **Health Check:** `/api/health`
+4. Open the generated `https://<service-name>.onrender.com` URL (and `/labs`) from your testing device's browser.
+5. Keep `CYBERSHOP_ENABLE_VULN_MODULES=false` in Render Environment settings whenever you are not actively testing.
